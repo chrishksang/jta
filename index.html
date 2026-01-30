@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Analyze tcpdump JSONL files for Redis and MySQL traffic patterns">
+  <title>JSONL Traffic Analyzer</title>
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="header">
+      <h1>JSONL Traffic Analyzer</h1>
+      <p class="subtitle">Analyze Redis &amp; MySQL traffic from tcpdump captures</p>
+      <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme">
+        <span class="icon-sun">☀️</span>
+        <span class="icon-moon">🌙</span>
+      </button>
+    </header>
+
+    <!-- Upload Section -->
+    <section id="upload-section" class="upload-section">
+      <div id="dropzone" class="dropzone">
+        <div class="dropzone-content">
+          <span class="dropzone-icon">📁</span>
+          <p class="dropzone-text">Drag & drop JSONL files here</p>
+          <p class="dropzone-hint">or click to browse</p>
+          <input type="file" id="file-input" accept=".jsonl,.json,.txt" multiple hidden>
+        </div>
+      </div>
+      <div id="file-info" class="file-info"></div>
+
+      <!-- Cheatsheet -->
+      <div id="cheatsheet" class="cheatsheet">
+        <h2>📖 How to Capture Traffic</h2>
+        <p class="cheatsheet-intro">Use <code>tcpdump</code> with <code>tshark</code> to capture Redis or MySQL traffic
+          as JSONL:</p>
+
+        <div class="cheatsheet-grid">
+          <div class="cheatsheet-card">
+            <h3>🔴 Redis (Port 6379)</h3>
+            <div class="code-block">
+              <code>sudo tcpdump -i any port 6379 -w redis.pcap</code>
+              <button class="copy-btn" onclick="copyCode(this)">📋</button>
+            </div>
+            <p class="cheatsheet-note">Then convert to JSONL:</p>
+            <div class="code-block">
+              <code>tshark -r redis.pcap -T json > redis.jsonl</code>
+              <button class="copy-btn" onclick="copyCode(this)">📋</button>
+            </div>
+          </div>
+
+          <div class="cheatsheet-card">
+            <h3>🐬 MySQL (Port 3306)</h3>
+            <div class="code-block">
+              <code>sudo tcpdump -i any port 3306 -w mysql.pcap</code>
+              <button class="copy-btn" onclick="copyCode(this)">📋</button>
+            </div>
+            <p class="cheatsheet-note">Then convert to JSONL:</p>
+            <div class="code-block">
+              <code>tshark -r mysql.pcap -T json > mysql.jsonl</code>
+              <button class="copy-btn" onclick="copyCode(this)">📋</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cheatsheet-tips">
+          <h4>💡 Tips</h4>
+          <ul>
+            <li><code>-i any</code> captures on all interfaces (use <code>-i eth0</code> for specific)</li>
+            <li><code>-c 1000</code> limits capture to 1000 packets</li>
+            <li>Add <code>-s 0</code> to capture full packet contents</li>
+            <li>Use <code>host 10.0.0.1</code> to filter by IP address</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard" class="dashboard hidden">
+      <!-- Summary Cards -->
+      <div id="summary-cards" class="summary-cards"></div>
+
+      <!-- Tab Navigation -->
+      <nav class="tab-nav">
+        <button class="tab-btn active" data-tab="redis">Redis</button>
+        <button class="tab-btn" data-tab="mysql">MySQL</button>
+      </nav>
+
+      <!-- Redis Dashboard -->
+      <div id="redis-dashboard" class="tab-content active">
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Command Distribution</h3>
+            <canvas id="redis-cmd-dist"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Commands Over Time</h3>
+            <canvas id="redis-time-series"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Top Keys</h3>
+            <canvas id="redis-top-keys"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Key Prefixes</h3>
+            <canvas id="redis-key-prefixes"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Source IPs</h3>
+            <canvas id="redis-source-ips"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>TTL Distribution</h3>
+            <canvas id="redis-ttl-dist"></canvas>
+          </div>
+        </div>
+
+        <!-- Tables Section -->
+        <div class="tables-section">
+          <div class="table-card">
+            <h3>Largest Payloads</h3>
+            <div id="redis-largest-payloads" class="table-container"></div>
+          </div>
+          <div class="table-card">
+            <h3>Lock Analysis</h3>
+            <div id="redis-lock-analysis" class="table-container"></div>
+          </div>
+          <div class="table-card">
+            <h3>Lua Scripts (EVAL)</h3>
+            <div id="redis-lua-scripts" class="table-container"></div>
+          </div>
+          <div class="table-card">
+            <h3>Hot Keys</h3>
+            <div id="redis-hot-keys" class="table-container"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MySQL Dashboard -->
+      <div id="mysql-dashboard" class="tab-content">
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Query Type Distribution</h3>
+            <canvas id="mysql-query-types"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Queries Over Time</h3>
+            <canvas id="mysql-time-series"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Top Tables</h3>
+            <canvas id="mysql-top-tables"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Column Access Frequency</h3>
+            <canvas id="mysql-column-access"></canvas>
+          </div>
+        </div>
+
+        <!-- Tables Section -->
+        <div class="tables-section">
+          <div class="table-card">
+            <h3>Query Patterns</h3>
+            <div id="mysql-query-patterns" class="table-container"></div>
+          </div>
+          <div class="table-card">
+            <h3>Join Analysis</h3>
+            <div id="mysql-join-analysis" class="table-container"></div>
+          </div>
+          <div class="table-card">
+            <h3>Complex Queries</h3>
+            <div id="mysql-complex-queries" class="table-container"></div>
+          </div>
+          <div class="table-card">
+            <h3>Index Optimization Hints</h3>
+            <div id="mysql-index-hints" class="table-container"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+
+</html>
